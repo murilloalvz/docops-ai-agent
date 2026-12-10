@@ -1,30 +1,30 @@
 # DocOps AI Agent
 
-Document AI system for ingesting, searching and extracting structured data from PDFs — built around hybrid retrieval, strict output contracts and automated evaluation.
+DocOps is a small project for working with PDFs. The idea is to ingest documents, search them, and pull structured data out of them, with retrieval, output validation, and automated evaluation built in from the start.
 
-> **Status: early active development.** The scaffold is in place: a FastAPI app with a health check, a project layout and CI. PDF ingestion, hybrid search, LLM extraction and the eval suite are planned, not yet implemented. See [What works today](#what-works-today).
+> **Status: early active development.** The scaffold is in place: a FastAPI app with a health check, a project layout, and CI. PDF ingestion, hybrid search, LLM extraction, and the eval suite are planned, not yet implemented. See [What works today](#what-works-today).
 
 ## Overview
 
-DocOps ingests PDFs, indexes them in PostgreSQL with pgvector, and answers extraction and search requests through FastAPI. Retrieval combines vector similarity with full-text search. Every extracted field is validated against a Pydantic v2 schema, and responses that cannot be grounded in the source are refused instead of guessed.
+DocOps ingests PDFs and indexes them in PostgreSQL with pgvector, then answers extraction and search requests through FastAPI. Retrieval combines vector similarity with full-text search. Every extracted field is validated against a Pydantic v2 schema, and responses that cannot be grounded in the source are refused instead of guessed.
 
 ## What works today
 
-- FastAPI application (`src/docops/main.py`) exposing a single `GET /health` endpoint returning `status`, `app_name` and `environment`.
+- FastAPI application (`src/docops/main.py`) with a single `GET /health` endpoint returning `status`, `app_name`, and `environment`.
 - One test (`tests/test_health.py`): the health check returns 200 with `status: "ok"`.
-- Project layout (`src/docops/{api, core, agents, db, rag}`) with settings in `src/docops/core/config.py`; `pyproject.toml` (Python >= 3.12, FastAPI, Pydantic v2, SQLAlchemy, Alembic, psycopg, pgvector, Redis), Ruff and GitHub Actions CI (`.github/workflows/ci.yml`).
-- `agents/`, `db/` and `rag/` are empty placeholder directories. `Dockerfile`, `docker-compose.yml` and `.env.example` are empty files.
+- Project layout (`src/docops/{api, core, agents, db, rag}`) with settings in `src/docops/core/config.py`; `pyproject.toml` (Python >= 3.12, FastAPI, Pydantic v2, SQLAlchemy, Alembic, psycopg, pgvector, Redis), Ruff, and GitHub Actions CI (`.github/workflows/ci.yml`).
+- `agents/`, `db/`, and `rag/` are empty placeholder directories. `Dockerfile`, `docker-compose.yml`, and `.env.example` are empty files.
 
 ## What's next
 
 1. PDF ingestion and chunking.
 2. PostgreSQL + pgvector storage and hybrid search (vector + FTS).
-3. LLM extraction with structured outputs, Pydantic validation and safe refusal.
+3. LLM extraction with structured outputs, Pydantic validation, and safe refusal.
 4. Eval suite in Pytest (see below) and a working `docker compose up` from a clean checkout.
 
 ## Architecture
 
-Target architecture (planned — only the API shell exists today):
+Target architecture (planned; only the API shell exists today):
 
 ```mermaid
 flowchart LR
@@ -39,14 +39,14 @@ flowchart LR
 
 ## Tech decisions / trade-offs
 
-- **PostgreSQL + pgvector instead of a dedicated vector DB:** one database for documents, metadata and vectors; simpler to run. Accepted cost: less specialised vector performance.
-- **Hybrid search instead of vector-only:** full-text search catches exact terms, codes and names that embeddings blur.
-- **Strict Pydantic contracts:** an extraction that fails validation is an error, not a partial answer.
-- **Safe refusal over best guess:** when evidence is missing, the system says so. Measured explicitly in the eval suite once it exists.
+- **PostgreSQL + pgvector instead of a dedicated vector DB:** one database for documents, metadata, and vectors, so there is less to run. The trade-off is less specialised vector performance.
+- **Hybrid search instead of vector-only:** full-text search catches exact terms, codes, and names that embeddings tend to blur.
+- **Pydantic contracts:** an extraction that fails validation is an error, not a partial answer.
+- **Safe refusal over best guess:** when the evidence is missing, the system says so. This is measured in the eval suite once it exists.
 
 ## Evals
 
-Targets are goals. `Current` is `-` until a real run is measured — no numbers are claimed here.
+Targets are goals. `Current` is `-` until a real run is measured. No numbers are claimed here.
 
 | Metric | What it checks | Target | Current |
 | --- | --- | --- | --- |
@@ -64,7 +64,7 @@ pytest
 
 ## Run
 
-This project does not yet run end-to-end with one command: `Dockerfile` and `docker-compose.yml` are empty placeholder files (0 bytes) and `.env.example` is empty, so `docker compose up --build` will not work today. The intended run path, once the scaffold is completed, is:
+This project does not yet run end to end with one command. `Dockerfile` and `docker-compose.yml` are empty placeholder files (0 bytes) and `.env.example` is empty, so `docker compose up --build` will not work today. The intended run path, once the scaffold is completed, is:
 
 ```bash
 cp .env.example .env  # add your API key
