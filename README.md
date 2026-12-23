@@ -1,80 +1,145 @@
 # DocOps AI Agent
 
-DocOps is a small project for working with PDFs. The idea is to ingest documents, search them, and pull structured data out of them, with retrieval, output validation, and automated evaluation built in from the start.
+Pipeline de perguntas e respostas sobre documentos em Python, focado em saídas estruturadas, busca híbrida e evals automatizados.
+Projeto solo em desenvolvimento inicial: hoje a base da API está pronta e testada; ingestão de PDFs, busca e extração ainda estão no roadmap.
 
-> **Status: early active development.** The scaffold is in place: a FastAPI app with a health check, a project layout, and CI. PDF ingestion, hybrid search, LLM extraction, and the eval suite are planned, not yet implemented. See [What works today](#what-works-today).
+## Funcionalidades
 
-## Overview
+O que já roda hoje:
 
-DocOps ingests PDFs and indexes them in PostgreSQL with pgvector, then answers extraction and search requests through FastAPI. Retrieval combines vector similarity with full-text search. Every extracted field is validated against a Pydantic v2 schema, and responses that cannot be grounded in the source are refused instead of guessed.
+- Aplicação FastAPI criada por Application Factory (`create_app()` em `src/docops/main.py`)
+- Endpoint `GET /health` com contrato de saída validado por Pydantic (`response_model`)
+- Configuração tipada com Pydantic Settings, injetada nas rotas via `Depends`
+- Teste automatizado do health check com Pytest e TestClient
+- Lint com Ruff e CI no GitHub Actions
 
-## What works today
+## Stack
 
-- FastAPI application (`src/docops/main.py`) with a single `GET /health` endpoint returning `status`, `app_name`, and `environment`.
-- One test (`tests/test_health.py`): the health check returns 200 with `status: "ok"`.
-- Project layout (`src/docops/{api, core, agents, db, rag}`) with settings in `src/docops/core/config.py`; `pyproject.toml` (Python >= 3.12, FastAPI, Pydantic v2, SQLAlchemy, Alembic, psycopg, pgvector, Redis), Ruff, and GitHub Actions CI (`.github/workflows/ci.yml`).
-- `agents/`, `db/`, and `rag/` are empty placeholder directories. `Dockerfile`, `docker-compose.yml`, and `.env.example` are empty files.
+**Python • FastAPI • Pydantic v2 • Uvicorn • Pytest • Ruff**
 
-## What's next
+Dependências já declaradas no `pyproject.toml` para as próximas etapas, ainda sem uso no código: SQLAlchemy, Alembic, psycopg, pgvector e Redis.
 
-1. PDF ingestion and chunking.
-2. PostgreSQL + pgvector storage and hybrid search (vector + FTS).
-3. LLM extraction with structured outputs, Pydantic validation, and safe refusal.
-4. Eval suite in Pytest (see below) and a working `docker compose up` from a clean checkout.
+## Fluxo da aplicação
 
-## Architecture
+Fluxo atual, do que já existe:
 
-Target architecture (planned; only the API shell exists today):
-
-```mermaid
-flowchart LR
-    A[PDF upload] --> B[Ingestion & chunking]
-    B --> C[(PostgreSQL + pgvector)]
-    D[Query] --> E[Hybrid search: vector + FTS]
-    C --> E
-    E --> F[LLM extraction - structured output]
-    F --> G[Pydantic validation & guardrails]
-    G --> H[API response / safe refusal]
+```text
+GET /health
+    ↓
+APIRouter (api/health.py)
+    ↓
+Depends(get_settings) → Settings (Pydantic Settings, cache com lru_cache)
+    ↓
+HealthResponse validado (status, app_name, environment)
 ```
 
-## Tech decisions / trade-offs
+Fluxo alvo do pipeline completo (planejado): ingestão e chunking de PDFs → PostgreSQL com pgvector → busca híbrida (vetorial + full-text) → extração com LLM e saída estruturada → validação Pydantic e recusa segura quando não há evidência no documento.
 
-- **PostgreSQL + pgvector instead of a dedicated vector DB:** one database for documents, metadata, and vectors, so there is less to run. The trade-off is less specialised vector performance.
-- **Hybrid search instead of vector-only:** full-text search catches exact terms, codes, and names that embeddings tend to blur.
-- **Pydantic contracts:** an extraction that fails validation is an error, not a partial answer.
-- **Safe refusal over best guess:** when the evidence is missing, the system says so. This is measured in the eval suite once it exists.
+## Contrato da API
 
-## Evals
+`GET /health` — retorna `200` com o corpo validado pelo modelo `HealthResponse`:
 
-Targets are goals. `Current` is `-` until a real run is measured. No numbers are claimed here.
+```json
+{
+  "status": "ok",
+  "app_name": "DocOps AI Agent",
+  "environment": "local"
+}
+```
 
-| Metric | What it checks | Target | Current |
-| --- | --- | --- | --- |
-| Extraction accuracy | Fields matching ground truth | >= 90% | - |
-| Safe refusal rate | Ungrounded questions refused | >= 95% | - |
-| Hallucination rate | Unsupported claims in answers | <= 2% | - |
-| Latency (p95) | End-to-end query time | <= 3 s | - |
-| Cost per query | LLM spend per request | report only | - |
+## Estrutura
 
-Run the suite (once implemented):
+```text
+docops-ai-agent/
+├── .github/
+│   └── workflows/
+├── src/
+│   └── docops/
+│       ├── agents/      (reservado, ainda vazio)
+│       ├── api/
+│       │   └── health.py
+│       ├── core/
+│       │   └── config.py
+│       ├── db/          (reservado, ainda vazio)
+│       ├── rag/         (reservado, ainda vazio)
+│       ├── tools/       (reservado, ainda vazio)
+│       └── main.py
+├── tests/
+│   └── test_health.py
+├── .env.example         (arquivo vazio por enquanto)
+├── .gitignore
+├── Dockerfile           (arquivo vazio por enquanto)
+├── docker-compose.yml   (arquivo vazio por enquanto)
+├── pyproject.toml
+└── README.md
+```
+
+## Executando localmente
+
+Requer Python 3.12 ou superior.
 
 ```bash
-pytest
+git clone https://github.com/murilloalvz/docops-ai-agent.git
+cd docops-ai-agent
+python -m venv venv
 ```
 
-## Run
+Windows (PowerShell):
 
-This project does not yet run end to end with one command. `Dockerfile` and `docker-compose.yml` are empty placeholder files (0 bytes) and `.env.example` is empty, so `docker compose up --build` will not work today. The intended run path, once the scaffold is completed, is:
+```powershell
+.\venv\Scripts\Activate.ps1
+```
+
+Linux/macOS:
 
 ```bash
-cp .env.example .env  # add your API key
-docker compose up --build
-# API: http://localhost:8000 — Docs: /docs
+source venv/bin/activate
 ```
 
-Local checks (as configured in `pyproject.toml`):
+Instale o projeto com as dependências de desenvolvimento e suba a API:
 
 ```bash
 pip install -e ".[dev]"
-pytest
+uvicorn docops.main:app --reload
 ```
+
+A API fica em `http://127.0.0.1:8000`, com o health check em `/health` e a documentação interativa em `/docs`. Para rodar os testes e o lint:
+
+```bash
+pytest
+ruff check .
+```
+
+`Dockerfile`, `docker-compose.yml` e `.env.example` ainda são arquivos vazios, então `docker compose up` não funciona hoje.
+
+## Status e roadmap
+
+**Já funciona**
+
+- Base da API: Application Factory, APIRouter, injeção de dependência e contrato de saída
+- Configuração tipada e validada na subida (fail-fast)
+- Teste do health check, Ruff e CI
+
+**Planejado, ainda não implementado**
+
+1. Ingestão e chunking de PDFs
+2. PostgreSQL + pgvector e busca híbrida (vetorial + full-text) — um banco só para documentos, metadados e vetores, em vez de um banco vetorial dedicado
+3. Extração com LLM, saída estruturada validada por Pydantic e recusa segura quando falta evidência
+4. Suíte de evals em Pytest e `docker compose up` funcionando a partir de um clone limpo
+
+## Possíveis evoluções
+
+Metas da suíte de evals quando ela existir — são alvos, não resultados medidos:
+
+| Métrica | O que verifica | Meta | Atual |
+| --- | --- | --- | --- |
+| Acurácia de extração | Campos iguais ao esperado | >= 90% | - |
+| Taxa de recusa segura | Perguntas sem evidência recusadas | >= 95% | - |
+| Taxa de alucinação | Afirmações sem suporte no documento | <= 2% | - |
+| Latência (p95) | Tempo total da consulta | <= 3 s | - |
+| Custo por consulta | Gasto com LLM por requisição | só reportar | - |
+
+## Autor
+
+**Murillo Lourenço**
+ADS — FATEC Sorocaba
